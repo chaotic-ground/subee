@@ -122,7 +122,7 @@ class SyncStore(context: Context) {
             val capped = merged.take(MAX_PENDING_POSTS)
 
             // Notification count tracks cumulative unseen arrivals (reset on
-            // consume), not the post cache size — so it doesn't pin at the 200 cap.
+            // consume), not the post cache size — so it doesn't pin at the cap.
             val unseen = prefs.getInt(KEY_UNSEEN, 0) + added
             prefs.edit()
                 .putString(KEY_STATE, state.toString())
@@ -160,6 +160,10 @@ class SyncStore(context: Context) {
         private const val KEY_ENABLED = "backgroundSyncEnabled"
         private const val KEY_RATE_LIMITED_UNTIL = "rateLimitedUntil"
         private const val KEY_UNSEEN = "unseenCount"
-        private const val MAX_PENDING_POSTS = 200
+        // Cursors advance as soon as posts are queued, so anything trimmed
+        // here is never fetched again. Sized for days of a few hundred
+        // subscriptions between app opens; keep src/storage/posts.ts
+        // MAX_CACHED_POSTS at least this large.
+        private const val MAX_PENDING_POSTS = 1000
     }
 }

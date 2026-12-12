@@ -3,7 +3,11 @@ import type { mastodon } from "masto";
 import { kvGetOrMigrate, kvSet } from "./kv";
 
 export const POST_CACHE_TTL = 7 * 24 * 60 * 60 * 1000; // 7 days
-export const MAX_CACHED_POSTS = 200;
+// Must hold at least everything the Android worker can queue between app opens
+// (SyncStore.MAX_PENDING_POSTS): posts trimmed here are lost for good, because
+// the cursors have already moved past them, which shows up as a jump of days in
+// the feed right above the "New posts above" divider.
+export const MAX_CACHED_POSTS = 1000;
 
 /**
  * Merge two post lists into one deduped, newest-first list. Later items win on
