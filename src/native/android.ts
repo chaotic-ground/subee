@@ -163,15 +163,15 @@ export async function consumeNativeSyncResults(
 		added = posts.filter((p) => !known.has(p.id)).length;
 		// Cache is newest-first; its head is the previously-newest seen post.
 		if (added > 0) boundaryId = existing[0]?.id ?? null;
-		const toSave = mergePosts(existing, posts, MAX_CACHED_POSTS);
-		// When ≥MAX_CACHED_POSTS new posts arrive the boundary post is truncated out
-		// of the merged list, so PostList never renders [data-divider] and the
-		// centering scroll silently no-ops. Append it as the 201st entry so the
-		// divider always has a DOM target to center on.
-		if (added > 0 && boundaryId && !toSave.some((p) => p.id === boundaryId)) {
-			const boundaryPost = existing.find((p) => p.id === boundaryId);
-			if (boundaryPost) toSave.push(boundaryPost);
-		}
+		// Never trim the newly delivered posts: the cursors have already moved
+		// past them, so a dropped one is never fetched again and the feed jumps
+		// from the oldest kept new post straight to the boundary. Keep every new
+		// post plus the boundary, and older cached posts up to the usual cap.
+		const toSave = mergePosts(
+			existing,
+			posts,
+			Math.max(MAX_CACHED_POSTS, added + 1),
+		);
 		await savePostCache(instanceUrl, toSave);
 	}
 
