@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.19.2](https://github.com/chaotic-ground/subee/compare/v0.19.1...v0.19.2) (2026-12-12)
+
+
+### Bug Fixes
+
+* stop dropping new background posts past the 200-post caps ([4bad186](https://github.com/chaotic-ground/subee/commit/4bad1861c0512ef95ad0a34eb1c4513721910f65))
+* stop dropping new background posts past the 200-post caps ([c78b4c3](https://github.com/chaotic-ground/subee/commit/c78b4c3252f53a20b99200c81d2c3e8957f44e83))
+
 ## [0.19.1](https://github.com/chaotic-ground/subee/compare/v0.19.0...v0.19.1) (2026-10-05)
 
 
