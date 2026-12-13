@@ -4,59 +4,74 @@ on:
   push:
     branches:
       - main
+  # Rebuild and attach the APK to an existing release, e.g. when the build
+  # after a release failed on a transient error (the release-please step
+  # won't create the release again, so a plain re-run skips the build).
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag to build and attach the APK to (e.g. v0.19.2)
+        required: true
 
 permissions: {}
 
 jobs:
   release-please:
+    if: ${{ github.event_name == 'push' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
       pull-requests: write
+    outputs:
+      release_created: ${{ steps.release.outputs.release_created }}
+      tag_name: ${{ steps.release.outputs.tag_name }}
     steps:
       - uses: googleapis/release-please-action@v4
         id: release
 
+  release-apk:
+    needs: release-please
+    if: ${{ always() && (needs.release-please.outputs.release_created == 'true' || github.event_name == 'workflow_dispatch') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || needs.release-please.outputs.tag_name }}
+    steps:
       - name: Checkout
-        if: ${{ steps.release.outputs.release_created }}
         uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
 
       - name: Setup Node.js
-        if: ${{ steps.release.outputs.release_created }}
         uses: actions/setup-node@v4
         with:
           node-version: '22'
           cache: 'npm'
 
       - name: Install dependencies
-        if: ${{ steps.release.outputs.release_created }}
         run: npm ci
 
       - name: Build web assets
-        if: ${{ steps.release.outputs.release_created }}
         run: npm run build:android
 
       - name: Set up JDK 17
-        if: ${{ steps.release.outputs.release_created }}
         uses: actions/setup-java@v4
         with:
           java-version: '17'
           distribution: 'temurin'
 
       - name: Set up Gradle
-        if: ${{ steps.release.outputs.release_created }}
         uses: gradle/actions/setup-gradle@v4
         with:
           cache-read-only: false
 
       - name: Decode release keystore
-        if: ${{ steps.release.outputs.release_created }}
         env:
           SUBEE_KEYSTORE_BASE64: ${{ secrets.SUBEE_KEYSTORE_BASE64 }}
         run: echo "$SUBEE_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.keystore"
 
       - name: Build release APK
-        if: ${{ steps.release.outputs.release_created }}
         working-directory: android
         env:
           SUBEE_KEYSTORE_FILE: ${{ runner.temp }}/release.keystore
@@ -67,9 +82,9 @@ jobs:
           ./gradlew assembleRelease --build-cache --configuration-cache --parallel
 
       - name: Upload release APK
-        if: ${{ steps.release.outputs.release_created }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          APK_FILE="android/app/build/outputs/apk/release/subee-release-${{ steps.release.outputs.major }}.${{ steps.release.outputs.minor }}.${{ steps.release.outputs.patch }}.apk"
-          gh release upload ${{ steps.release.outputs.tag_name }} "$APK_FILE"
+          VERSION="${TAG#v}"
+          APK_FILE="android/app/build/outputs/apk/release/subee-release-${VERSION}.apk"
+          gh release upload "$TAG" "$APK_FILE" --clobber
